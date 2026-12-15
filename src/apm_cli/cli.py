@@ -657,6 +657,11 @@ class _Invocation(NamedTuple):
 def _gate(ctx: click.Context, raw_args: list[str], cwd: str, *, locked: bool) -> None:
     invocation = _parse_invocation(ctx, raw_args) or _Invocation((ctx.invoked_subcommand,), {})
     stops = _stops(invocation)
+    if stops is None and invocation.path[:1] in (("install",), ("update",)):
+        if not invocation.help:  # the replay path names what a failed recovery kept (#6470)
+            from apm_cli.install.retained_journal import name_retained
+
+            name_retained()
     if stops is None or (locked and not stops):
         return
     advice = _unfinished_advice(invocation, cwd, stops=stops)
@@ -707,6 +712,10 @@ def _unfinished_advice(invocation: _Invocation, cwd: str, *, stops: bool) -> str
     )
     # One stat per workspace: APM home is read only where an install left its marker.
     candidates = [c for c in candidates if workspace_marked(c[0], c[1])]
+    if candidates:  # this reader reads the journal store: it names a kept one too (#6470)
+        from apm_cli.install.retained_journal import name_retained
+
+        name_retained()
     return next(
         (
             found
