@@ -1,6 +1,6 @@
 {
   "issue": 6470,
-  "pr": 6470,
+  "pr": 6700,
   "fixed_in": "Unreleased",
   "summary": "A recovery that cannot put every path back keeps its journal store as retained-* (or leaves the RETAINED marker in a deploy-* store when the rename fails), and every journal reader skipped it without a word, so a user was never told the only copies of those files existed. One owner (install/retained_journal.py) now decides what a kept store is. replay never touches one. apm install and apm update name every kept store in one [!] line per command, with the path and the manual next step. A project-state reader names it only where its gate already reads the journal store. No kept store is replayed, moved or changed, and exit codes are unchanged.",
   "failure_modes": [
