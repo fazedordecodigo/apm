@@ -571,6 +571,7 @@ def unfinished_deploy(
     caller asks whether each one's owner still runs.
     """
     from apm_cli.install import deploy_snapshot as journal
+    from apm_cli.install.retained_journal import is_retained
 
     try:
         stores = sorted(store_parent.glob(f"{journal._STORE_PREFIX}*"))
@@ -581,7 +582,7 @@ def unfinished_deploy(
         # Replay's own filter (#6383): the stores replay would act on for this root.
         if store.is_symlink() or not store.is_dir():
             continue
-        if os.path.lexists(store / journal._RETAINED_MARKER):
+        if is_retained(store):
             continue
         if not os.path.lexists(store / journal._MANIFEST):
             continue  # an in-memory journal: replay reclaims it, nothing to stop for

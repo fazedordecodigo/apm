@@ -767,6 +767,7 @@ install-deployment-target-file-contraction
 install-deployment-trust-fingerprint
 install-deployment-trust-policy-outcome
 install-deployment-local-bundle-hook-trust
+install-deployment-retained-journal-predicate
 install-deployment-unfinished-gate-liveness
 install-deployment-uninstall-absence-proof
 install-deployment-uninstall-preflight

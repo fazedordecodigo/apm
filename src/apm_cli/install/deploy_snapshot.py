@@ -43,6 +43,7 @@ from typing import Any, Literal
 
 from apm_cli.install import deploy_replay_state as _links
 from apm_cli.install import journal_modes as _modes
+from apm_cli.install import retained_journal as _kept
 from apm_cli.install.deploy_replay_state import LedgerUnavailable as LedgerUnavailable
 from apm_cli.install.deploy_replay_state import lockfile_identity as lockfile_identity
 from apm_cli.install.deploy_state import ABSENT as _ABSENT
@@ -827,7 +828,7 @@ def _replay_store(
         issues = [(rel, str(exc)) for rel in _deploy_paths(store)] or [(str(store), str(exc))]
         raise JournalReplayError(store, issues, applied=False, home=exc.home) from None
     except _modes.JournalUnparsable as exc:  # set aside, never deleted; the install goes on
-        return ReplayOutcome(0, ((str(kept := _keep(store)), str(exc)),), (kept,))
+        return ReplayOutcome(0, ((str(kept := _kept.set_aside(_keep(store))), str(exc)),), (kept,))
     except ValueError as exc:
         raise JournalReplayError(_keep(store), [(str(store), str(exc))], applied=False) from None
     put_back, prior, abort = False, None, marks.get("abort")
