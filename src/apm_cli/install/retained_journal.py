@@ -6,7 +6,7 @@ renames it ``retained-*``; a failed rename leaves the marker in a ``deploy-*``
 store. Such a store holds the only copies of what that recovery could not restore.
 APM never replays, moves, changes or deletes it, on any run. Each command that
 reads the journal store names every kept store in one ``[!]`` line per command,
-with the manual next step: no apm command clears a kept store.
+with the manual next step: no command clears a kept store.
 """
 
 from __future__ import annotations
@@ -49,7 +49,7 @@ def retained_notice(stores: Sequence[Path]) -> str | None:
     held = "It holds copies" if len(stores) == 1 else f"These {len(stores)} stores hold copies"
     return (
         f"{NOTICE}: {named}. {held} of files a recovery could not put back. APM never "
-        "replays or changes a kept store, and no apm command clears it: review the files, "
+        "replays or changes a kept store, and no command clears it: review the files, "
         "then delete the directory yourself."
     )
 
