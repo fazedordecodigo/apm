@@ -216,10 +216,40 @@ def test_a_link_planted_at_the_marker_path_is_refused_never_written_through(
     with pytest.raises(OSError) as refused:
         ManifestJournal(workspace / "apm.yml", workspace, _PRIOR, ["./x"])
 
-    assert MARKER in str(refused.value)
+    assert f"Remove the link at {_marker(workspace)}" in str(refused.value)
     assert outside.read_bytes() == b"keep\n"
     assert _marker(workspace).is_symlink()
     assert not manifest_record_path(workspace).exists()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="symbolic links need privileges on Windows")
+def test_install_refuses_a_link_at_the_marker_path_by_name(
+    workspace: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """The user sees the refusal and its remedy, rc != 0, never a traceback, and the
+    file the link points at is untouched."""
+    from click.testing import CliRunner
+
+    from apm_cli.cli import cli
+
+    package = workspace / "pkg"
+    (package / ".apm" / "instructions").mkdir(parents=True)
+    (package / "apm.yml").write_text("name: pkg\nversion: 1.0.0\n", encoding="utf-8")
+    (package / ".apm" / "instructions" / "a.instructions.md").write_text(
+        "---\napplyTo: '**'\n---\nA\n", encoding="utf-8"
+    )
+    outside = tmp_path / "outside.txt"
+    outside.write_bytes(b"keep\n")
+    _marker(workspace).parent.mkdir()
+    _marker(workspace).symlink_to(outside)
+    monkeypatch.chdir(workspace)
+
+    result = CliRunner().invoke(cli, ["install", "./pkg"])
+
+    assert result.exit_code != 0, result.output
+    assert f"Remove the link at {_marker(workspace)}" in result.output, result.output
+    assert "Traceback" not in result.output
+    assert outside.read_bytes() == b"keep\n"
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Windows has no directory handle to flush")

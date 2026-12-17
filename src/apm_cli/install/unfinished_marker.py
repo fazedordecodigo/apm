@@ -60,10 +60,7 @@ def mark(workspace: Path, record: Path | None = None) -> None:
             _fsync_dir(created.parent)
     else:  # resolution may have made apm_modules earlier in this run, unflushed
         _fsync_dir(path.parent.parent)
-    # A link planted at the marker path (apm_modules sits in the working tree) is refused,
-    # never written through; Windows has no O_NOFOLLOW.
-    flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0)
-    fd = os.open(path, flags, 0o644)  # sealed-source-exempt: APM's own install marker
+    fd = _open_marker(path)
     try:
         if record is not None:
             os.write(fd, f"{os.path.abspath(record)}\n".encode())
@@ -71,6 +68,31 @@ def mark(workspace: Path, record: Path | None = None) -> None:
     finally:
         os.close(fd)
     _fsync_dir(path.parent)
+
+
+class MarkerLinkRefused(OSError):
+    """A link sits at the marker path: the install never writes its marker through it."""
+
+
+def _open_marker(path: Path) -> int:
+    """Open the marker to append, refusing a link planted at *path* by name.
+
+    ``apm_modules`` sits in the working tree, so a cloned repository can carry a
+    link there that would redirect this write. ``O_NOFOLLOW`` refuses it; Windows
+    has none, so there the path is checked first.
+    """
+    flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        if not getattr(os, "O_NOFOLLOW", 0) and os.path.islink(path):
+            raise OSError(errno.ELOOP, "a link")
+        return os.open(path, flags, 0o644)  # sealed-source-exempt: APM's own install marker
+    except OSError as exc:
+        if isinstance(exc, MarkerLinkRefused) or not os.path.islink(path):
+            raise
+        raise MarkerLinkRefused(
+            f"{path} is a link; APM never writes its install marker through one. "
+            f"Remove the link at {path} and run the command again."
+        ) from None
 
 
 def listed(workspace: Path) -> list[Path]:
