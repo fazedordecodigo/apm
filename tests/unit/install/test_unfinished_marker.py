@@ -207,9 +207,8 @@ def test_a_link_planted_at_the_marker_path_is_refused_never_written_through(
     workspace: Path, tmp_path: Path
 ):
     """A cloned tree can carry apm_modules/.apm-install-unfinished as a link: the marker
-    write refuses it by name, the file it points at is untouched and no record is written."""
+    write refuses it by name, never creates the file it names, and writes no record."""
     outside = tmp_path / "outside.txt"
-    outside.write_bytes(b"keep\n")
     _marker(workspace).parent.mkdir()
     _marker(workspace).symlink_to(outside)
 
@@ -217,17 +216,17 @@ def test_a_link_planted_at_the_marker_path_is_refused_never_written_through(
         ManifestJournal(workspace / "apm.yml", workspace, _PRIOR, ["./x"])
 
     assert f"Remove the link at {_marker(workspace)}" in str(refused.value)
-    assert outside.read_bytes() == b"keep\n"
+    assert not outside.exists()
     assert _marker(workspace).is_symlink()
     assert not manifest_record_path(workspace).exists()
 
 
 @pytest.mark.skipif(os.name == "nt", reason="symbolic links need privileges on Windows")
-def test_install_refuses_a_link_at_the_marker_path_by_name(
+def test_install_never_writes_through_a_link_planted_at_the_marker_path(
     workspace: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
-    """The user sees the refusal and its remedy, rc != 0, never a traceback, and the
-    file the link points at is untouched."""
+    """Through the CLI the planted link never reaches a marker write: install succeeds,
+    never creates the file the link names, and leaves no marker behind."""
     from click.testing import CliRunner
 
     from apm_cli.cli import cli
@@ -238,18 +237,17 @@ def test_install_refuses_a_link_at_the_marker_path_by_name(
     (package / ".apm" / "instructions" / "a.instructions.md").write_text(
         "---\napplyTo: '**'\n---\nA\n", encoding="utf-8"
     )
+    (workspace / ".claude").mkdir()
     outside = tmp_path / "outside.txt"
-    outside.write_bytes(b"keep\n")
     _marker(workspace).parent.mkdir()
     _marker(workspace).symlink_to(outside)
     monkeypatch.chdir(workspace)
 
     result = CliRunner().invoke(cli, ["install", "./pkg"])
 
-    assert result.exit_code != 0, result.output
-    assert f"Remove the link at {_marker(workspace)}" in result.output, result.output
-    assert "Traceback" not in result.output
-    assert outside.read_bytes() == b"keep\n"
+    assert result.exit_code == 0, result.output
+    assert not outside.exists()
+    assert not os.path.lexists(_marker(workspace))
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Windows has no directory handle to flush")
