@@ -202,6 +202,26 @@ def test_a_marker_that_cannot_be_flushed_stops_the_record(
     assert not manifest_record_path(workspace).exists()
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Windows has no O_NOFOLLOW")
+def test_a_link_planted_at_the_marker_path_is_refused_never_written_through(
+    workspace: Path, tmp_path: Path
+):
+    """A cloned tree can carry apm_modules/.apm-install-unfinished as a link: the marker
+    write refuses it by name, the file it points at is untouched and no record is written."""
+    outside = tmp_path / "outside.txt"
+    outside.write_bytes(b"keep\n")
+    _marker(workspace).parent.mkdir()
+    _marker(workspace).symlink_to(outside)
+
+    with pytest.raises(OSError) as refused:
+        ManifestJournal(workspace / "apm.yml", workspace, _PRIOR, ["./x"])
+
+    assert MARKER in str(refused.value)
+    assert outside.read_bytes() == b"keep\n"
+    assert _marker(workspace).is_symlink()
+    assert not manifest_record_path(workspace).exists()
+
+
 @pytest.mark.skipif(os.name == "nt", reason="Windows has no directory handle to flush")
 def test_every_folder_the_marker_creates_is_flushed_in_its_parent(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch

@@ -60,7 +60,9 @@ def mark(workspace: Path, record: Path | None = None) -> None:
             _fsync_dir(created.parent)
     else:  # resolution may have made apm_modules earlier in this run, unflushed
         _fsync_dir(path.parent.parent)
-    flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND
+    # A link planted at the marker path (apm_modules sits in the working tree) is refused,
+    # never written through; Windows has no O_NOFOLLOW.
+    flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0)
     fd = os.open(path, flags, 0o644)  # sealed-source-exempt: APM's own install marker
     try:
         if record is not None:
