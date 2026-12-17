@@ -1360,16 +1360,18 @@ def _drawn_rows(lockfile, walk, promoted, removed_keys, index: _IdentityIndex) -
             if child in seen or child in removed_keys or child not in lockfile.dependencies:
                 continue
             seen.add(child)
-            pending.append(child)
             row = lockfile.dependencies[child]
             nearest = _nearest_parent_keys(walk, child)
             # Ranked as install ranks it: every parent apm.yml declares by its key after
-            # the promotions, not only this one (#6875). A row another declared parent
-            # wins is that parent's draw, or stays with its blocked chain: not drawn here.
+            # the promotions, not only this one (#6875).
             winner = min(nearest, key=lambda key: walk.root_keys.get(key, key), default=None)
+            if winner != promoted and _transitive_root(lockfile, walk, winner):
+                # Another promotion's draw, or its blocked chain's: that row and all it
+                # reaches are settled there, never vetoing this promotion (#6875).
+                continue
+            pending.append(child)
             if (
                 winner is None
-                or (winner != promoted and winner in walk.root_keys)
                 or row.resolved_by in gone
                 or keys_by_identity.get(row.resolved_by) == [winner]
             ):
@@ -1384,6 +1386,13 @@ def _drawn_rows(lockfile, walk, promoted, removed_keys, index: _IdentityIndex) -
                 return None
             drawn.add(child)
     return drawn
+
+
+def _transitive_root(lockfile, walk, key) -> bool:
+    """Whether apm.yml now declares *key*, which the lock records beneath a parent: a
+    promotion or a blocked chain. An already-direct parent draws nothing (#6875)."""
+    row = lockfile.dependencies.get(key) if key in walk.root_keys else None
+    return row is not None and row.resolved_by is not None
 
 
 def _drawn_tie_differs(walk, key, nearest, winner, alias) -> bool:
