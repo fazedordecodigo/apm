@@ -3,7 +3,7 @@
   "pr": 6900,
   "fixed_in": "Unreleased",
   "summary": "After prune dropped a root and apm.yml promoted its child, a local package two survivors declare kept its deeper recorded parent, while a fresh install of the same pruned project recorded the nearer promoted one.",
-  "why_missed": "The generated-graph oracle compares prune's lock with a fresh resolve on fixed seeds only; no fixed seed gave a shared descendant two surviving parents at different depths, and the printed random seed 946094771 was the first to draw one. Prune drew rows under a promoted survivor only when that survivor's own recorded parent stayed; the common case, where dropping a root is what promotes its child, was never drawn.",
+  "why_missed": "The generated-graph oracle compares prune's lock with a fresh resolve on fixed seeds only; no fixed seed gave a shared descendant two surviving parents at different depths, and the printed random seed 946094771 was the first to draw one. Prune drew rows under a promoted survivor only when that survivor's own recorded parent stayed; the common case, where dropping a root is what promotes its child, was never drawn. Once drawn whatever the recorded parent, the draw compared keys in two coordinate systems: the promoted survivor by its new key and every other declared parent by its old one, so a blocked chain's row looked drawn under an unrelated promotion and blocked it; only the per-chain blocking cell crossed a blocked chain with a second promotion.",
   "failure_modes": [
     "reference"
   ],
@@ -11,7 +11,8 @@
     "reference.depth_reuses_canonical_shallowest_node_identity"
   ],
   "regression_tests": [
-    "tests/integration/test_prune_generated_local_graphs.py::test_prune_records_the_nearest_parent_install_records_for_seed_946094771"
+    "tests/integration/test_prune_generated_local_graphs.py::test_prune_records_the_nearest_parent_install_records_for_seed_946094771",
+    "tests/integration/test_prune_transitive_local_orphan_lifecycle.py::test_a_blocked_rekey_leaves_an_unrelated_promotion_standing"
   ],
   "component_only": "oracle: the generated-graph oracle is the model for this class; it runs prune and install --no-frozen through the CLI on generated local graphs and compares every recorded lock row, so an installed-CLI replay of one seed would model nothing more",
   "negative_control": "tests/integration/test_prune_generated_local_graphs.py::test_prune_never_rekeys_a_survivor_whose_recorded_parent_it_keeps"

@@ -1351,8 +1351,7 @@ def _drawn_rows(lockfile, walk, promoted, removed_keys, index: _IdentityIndex) -
     one exactly as install would: the promotion is then blocked (fail closed).
     """
     keys_by_identity, gone = index.keys, index.gone
-    renamed = walk.root_keys.get(promoted)
-    if renamed is None:
+    if promoted not in walk.root_keys:
         return None
     drawn: set[str] = set()
     seen, pending = {promoted}, [promoted]
@@ -1364,10 +1363,13 @@ def _drawn_rows(lockfile, walk, promoted, removed_keys, index: _IdentityIndex) -
             pending.append(child)
             row = lockfile.dependencies[child]
             nearest = _nearest_parent_keys(walk, child)
-            # Ranked as reparent_rows ranks it: the promoted survivor by its new key.
-            winner = min(nearest, key=lambda key: renamed if key == promoted else key, default=None)
+            # Ranked as install ranks it: every parent apm.yml declares by its key after
+            # the promotions, not only this one (#6875). A row another declared parent
+            # wins is that parent's draw, or stays with its blocked chain: not drawn here.
+            winner = min(nearest, key=lambda key: walk.root_keys.get(key, key), default=None)
             if (
                 winner is None
+                or (winner != promoted and winner in walk.root_keys)
                 or row.resolved_by in gone
                 or keys_by_identity.get(row.resolved_by) == [winner]
             ):
