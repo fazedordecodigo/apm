@@ -60,7 +60,8 @@ def mark(workspace: Path, record: Path | None = None) -> None:
             _fsync_dir(created.parent)
     else:  # resolution may have made apm_modules earlier in this run, unflushed
         _fsync_dir(path.parent.parent)
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND
+    fd = os.open(path, flags, 0o644)  # sealed-source-exempt: APM's own install marker
     try:
         if record is not None:
             os.write(fd, f"{os.path.abspath(record)}\n".encode())
@@ -73,7 +74,8 @@ def mark(workspace: Path, record: Path | None = None) -> None:
 def listed(workspace: Path) -> list[Path]:
     """The records *workspace*'s marker lists (see :func:`mark`); read only once marked."""
     try:
-        text = marker_path(workspace).read_text(encoding="utf-8", errors="replace")
+        marker = marker_path(workspace)
+        text = marker.read_text("utf-8", "replace")  # sealed-source-exempt: APM's install marker
     except OSError:
         return []
     return [Path(line) for line in dict.fromkeys(text.splitlines()) if line]
@@ -86,7 +88,8 @@ def torn_records(workspace: Path) -> list[Path]:
     for path in listed(workspace):
         try:
             if not path.is_symlink():
-                json.loads(path.read_bytes().decode("utf-8"))
+                data = path.read_bytes()  # sealed-source-exempt: a listed journal record
+                json.loads(data.decode("utf-8"))
         except (json.JSONDecodeError, UnicodeDecodeError):
             torn.append(path)
         except (OSError, RecursionError):
@@ -136,7 +139,7 @@ _UNSUPPORTED.add(getattr(errno, "EOPNOTSUPP", errno.EINVAL))
 def _fsync_dir(folder: Path) -> None:
     if os.name == "nt":
         return  # Windows has no directory handle to flush; NTFS journals the entry
-    fd = os.open(folder, os.O_RDONLY)
+    fd = os.open(folder, os.O_RDONLY)  # sealed-source-exempt: a folder, flushed not read
     try:
         os.fsync(fd)
     except OSError as exc:

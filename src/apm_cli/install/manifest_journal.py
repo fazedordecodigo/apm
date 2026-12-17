@@ -76,7 +76,8 @@ def workspaces_naming(manifest: Path) -> list[Path]:
         return found
     for path in records:
         try:
-            record = json.loads(path.read_text(encoding="utf-8"))
+            text = path.read_text(encoding="utf-8")  # sealed-source-exempt: APM's journal record
+            record = json.loads(text)
             named = os.path.realpath(record["manifest"])
             workspace = Path(record["workspace"])
         except (OSError, ValueError, KeyError, TypeError, RecursionError):
@@ -618,7 +619,8 @@ def _strings(value: Any) -> bool:
 def _load(path: Path, workspace: Path) -> dict[str, Any]:
     if path.is_symlink():
         raise ValueError("the record is a symbolic link")
-    record = json.loads(path.read_text(encoding="utf-8"))
+    text = path.read_text(encoding="utf-8")  # sealed-source-exempt: APM's journal record
+    record = json.loads(text)
     if not isinstance(record, dict) or (record.get("format"), record.get("version")) != (
         _FORMAT,
         _VERSION,
