@@ -1301,10 +1301,9 @@ def _alias_anchor_pass(lockfile, removed_keys, walk, rekeys, gone, blocked):
                     return anchors, key
                 if declared and holder is None:
                     index = index or _IdentityIndex.build(lockfile, removed_keys)
-                    # A row it draws under it that prune cannot re-parent blocks it (#6435).
-                    if row.resolved_by not in index.gone and (
-                        _drawn_rows(lockfile, walk, key, removed_keys, index) is None
-                    ):
+                    # A row it draws under it that prune cannot re-parent blocks it (#6435),
+                    # whether its own recorded parent stays or goes (#6875).
+                    if _drawn_rows(lockfile, walk, key, removed_keys, index) is None:
                         return anchors, key
                 rekeys[key] = kind
                 rekeyed_gone[identity] = key
@@ -1405,13 +1404,14 @@ def _drawn_tie_differs(walk, key, nearest, winner, alias) -> bool:
 
 
 def drawn_under_promoted(lockfile, walk, standing, removed_keys) -> set[str]:
-    """Rows prune re-parents under the promoted survivors whose parent it keeps (#6435)."""
+    """Rows prune re-parents under its promoted survivors (#6435): a promoted survivor
+    is a nearer parent whether its own recorded parent stays or goes (#6875)."""
     if walk is None or lockfile is None or "promoted" not in standing.values():
         return set()
     index = _IdentityIndex.build(lockfile, removed_keys)
     drawn: set[str] = set()
     for key, kind in standing.items():
-        if kind == "promoted" and lockfile.dependencies[key].resolved_by not in index.gone:
+        if kind == "promoted":
             drawn |= _drawn_rows(lockfile, walk, key, removed_keys, index) or set()
     return drawn
 
