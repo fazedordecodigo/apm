@@ -1402,7 +1402,9 @@ def test_a_blocked_chains_descendants_never_veto_an_unrelated_promotion(
     assert _rows(world)["_local/d"]["resolved_by"] == "_local/z"
     _manifest(world, ["./vendor/h", "./vendor/x", "./vendor/s", "./vendor/t"])
 
-    pruned = _output(world.apm("prune"))
+    result = world.apm("prune")
+    pruned = _output(result)
+    assert result.returncode == 0, pruned
 
     rows = _rows(world)
     assert "Retained _local/p: _local/h still resolves through it" in pruned, pruned
@@ -1438,7 +1440,9 @@ def test_a_row_an_already_direct_parent_wins_is_drawn_as_install_records_it(
     _skill_package(vendor / "a", "a", ("../d",))
     _manifest(world, ["./vendor/a", "./vendor/p", "./vendor/z", "./vendor/m"])
 
-    pruned = _output(world.apm("prune"))
+    result = world.apm("prune")
+    pruned = _output(result)
+    assert result.returncode == 0, pruned
 
     rows = _rows(world)
     assert "_local/q" not in rows, (pruned, sorted(rows))
@@ -1478,9 +1482,11 @@ def test_a_nested_promotion_is_validated_as_its_own_draw(
     assert _row_named(world, "c")[1]["resolved_by"] == "_local/z", sorted(_rows(world))
     _manifest(world, ["./vendor/h", "./vendor/x", "./vendor/t"])
 
-    before = lock_bytes(world.project)
+    before = (world.project / "apm.lock.yaml").read_bytes()
 
-    pruned = _output(world.apm("prune"))
+    result = world.apm("prune")
+    pruned = _output(result)
+    assert result.returncode == 0, pruned
 
     assert "Retained _local/p: _local/h still resolves through it" in pruned, pruned
-    assert lock_bytes(world.project) == before, pruned
+    assert (world.project / "apm.lock.yaml").read_bytes() == before, pruned
