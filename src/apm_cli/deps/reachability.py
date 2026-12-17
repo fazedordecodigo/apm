@@ -1299,7 +1299,7 @@ def _alias_anchor_pass(lockfile, removed_keys, walk, rekeys, gone, blocked):
                 if identity in gone or identity in rekeyed_gone:
                     # Another row shares this parent identity: which one a child names is unknown.
                     return anchors, key
-                if declared and holder is None:
+                if declared:  # a nested promotion too: its parent's re-key never vouches for it
                     index = index or _IdentityIndex.build(lockfile, removed_keys)
                     # A row it draws under it that prune cannot re-parent blocks it (#6435),
                     # whether its own recorded parent stays or goes (#6875).
